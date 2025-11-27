@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>刺激版：文字大挑戰</title>
+    <style>
+        body {
+            font-family: "Microsoft JhengHei", "BiauKai", sans-serif;
+            background-color: #2c3e50; /* 深色背景比較像電玩 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            color: white;
+        }
+
+        .game-container {
+            background-color: #ecf0f1;
+            padding: 20px;
+            border-radius: 25px;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.4);
+            text-align: center;
+            width: 90%;
+            max-width: 800px;
+            position: relative;
+            border: 8px solid #f1c40f;
+            color: #333;
+        }
+
+        /* 頂部資訊列：分數與愛心 */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            font-weight: bold;
+        }
+        .lives { color: #e74c3c; }
+        .score { color: #2980b9; }
+
+        /* 倒數計時條 */
+        .timer-container {
+            width: 100%;
+            height: 20px;
+            background-color: #ddd;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 20px;
+            border: 2px solid #bdc3c7;
+        }
+        
+        .timer-bar {
+            height: 100%;
+            width: 100%;
+            background-color: #2ecc71; /* 綠色開始 */
+            transition: width 0.1s linear, background-color 0.5s;
+        }
+
+        .question-box {
+            font-size: 3.5em;
+            margin: 20px 0;
+            min-height: 1.5em;
+            line-height: 1.8;
+        }
+
+        ruby { ruby-align: center; }
+        rt {
+            font-size: 0.4em;
+            font-family: "BiauKai", sans-serif;
+            font-weight: normal;
+            color: #555;
+            transform: translateY(-5px);
+        }
+
+        .options {
+            display: flex;
+            justify-content: center;
+            gap: 30px;
+        }
+
+        .btn {
+            background-color: #3498db;
+            border: none;
+            color: white;
+            padding: 15px 30px; /* 按鈕稍微小一點以防手機跑版 */
+            width: 45%;
+            text-align: center;
+            font-size: 2.8em;
+            cursor: pointer;
+            border-radius: 20px;
+            box-shadow: 0 8px #21618c;
+            font-family: "BiauKai", sans-serif;
+            transition: all 0.1s;
+        }
+
+        .btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px #21618c;
+        }
+
+        /* 動畫特效 */
+        .wrong-anim { animation: shake 0.4s; background-color: #e74c3c !important; }
+        .correct-anim { background-color: #2ecc71 !important; transform: scale(1.1); }
+
+        @keyframes shake {
+            0% { transform: translate(1px, 1px) rotate(0deg); }
+            25% { transform: translate(-3px, 0px) rotate(1deg); }
+            50% { transform: translate(-1px, 2px) rotate(-1deg); }
+            75% { transform: translate(3px, 1px) rotate(-1deg); }
+            100% { transform: translate(1px, -2px) rotate(0deg); }
+        }
+
+        #end-screen, #start-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.95);
+            border-radius: 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+        }
+
+        .big-btn {
+            padding: 20px 50px;
+            font-size: 2em;
+            background-color: #e67e22;
+            color: white;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            box-shadow: 0 5px #d35400;
+        }
+        .big-btn:hover { background-color: #d35400; }
+
+        .hidden { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div class="top-bar">
+            <div class="lives">生命：<span id="lives-display">❤️❤️❤️</span></div>
+            <div class="score">分數：<span id="score">0</span></div>
+        </div>
+
+        <div class="timer-container">
+            <div id="timer-bar" class="timer-bar"></div>
+        </div>
+        
+        <div id="game-area">
+            <div class="question-box" id="question-text">準備開始...</div>
+            <div class="options">
+                <button class="btn" id="btn-left" onclick="checkAnswer(0)">?</button>
+                <button class="btn" id="btn-right" onclick="checkAnswer(1)">?</button>
+            </div>
+        </div>
+
+        <div id="start-screen">
+            <h1 style="color:#e67e22">🔥 極速挑戰賽 🔥</h1>
+            <p style="font-size:1.2em; color:#555; margin-bottom:20px;">
+                每題只有 8 秒鐘！<br>
+                小心不要讓愛心不見喔！
+            </p>
+            <button class="big-btn" onclick="startGame()">開始挑戰</button>
+        </div>
+
+        <div id="end-screen" class="hidden">
+            <h1 id="end-title">遊戲結束</h1>
+            <p style="font-size: 2em;" id="final-score">得分：0</p>
+            <button class="big-btn" onclick="startGame()">再玩一次</button>
+        </div>
+    </div>
+
+    <script>
+        // --- 題庫區 (已有注音) ---
+        const questionBank = [
+            { q: "<ruby>動<rt>ㄉㄨㄥˋ</rt></ruby><ruby>物<rt>ㄨˋ</rt></ruby>（　）", options: ["<ruby>園<rt>ㄩㄢˊ</rt></ruby>", "<ruby>圓<rt>ㄩㄢˊ</rt></ruby>"], ans: "園" },
+            { q: "<ruby>花<rt>ㄏㄨㄚ</rt></ruby>（　）", options: ["<ruby>園<rt>ㄩㄢˊ</rt></ruby>", "<ruby>圓<rt>ㄩㄢˊ</rt></ruby>"], ans: "園" },
+            { q: "<ruby>幼<rt>ㄧㄡˋ</rt></ruby><ruby>兒<rt>ㄦˊ</rt></ruby>（　）", options: ["<ruby>園<rt>ㄩㄢˊ</rt></ruby>", "<ruby>圓<rt>ㄩㄢˊ</rt></ruby>"], ans: "園" },
+            { q: "<ruby>家<rt>ㄐㄧㄚ</rt></ruby>（　）", options: ["<ruby>園<rt>ㄩㄢˊ</rt></ruby>", "<ruby>圓<rt>ㄩㄢˊ</rt></ruby>"], ans: "園" },
+            { q: "（　）<ruby>形<rt>ㄒㄧㄥˊ</rt></ruby>", options: ["<ruby>園<rt>ㄩㄢˊ</rt></ruby>", "<ruby>圓<rt>ㄩㄢˊ</rt></ruby>"], ans: "圓" },
+            { q: "<ruby>湯<rt>ㄊㄤ</rt></ruby>（　）", options: ["<ruby>園<rt>ㄩㄢˊ</rt></ruby>", "<ruby>圓<rt>ㄩㄢˊ</rt></ruby>"], ans: "圓" },
+            { q: "<ruby>放<rt>ㄈㄤˋ</rt></ruby><ruby>學<rt>ㄒㄩㄝˊ</rt></ruby>（　）", options: ["<ruby>後<rt>ㄏㄡˋ</rt></ruby>", "<ruby>候<rt>ㄏㄡˋ</rt></ruby>"], ans: "後" },
+            { q: "（　）<ruby>面<rt>ㄇㄧㄢˋ</rt></ruby>", options: ["<ruby>後<rt>ㄏㄡˋ</rt></ruby>", "<ruby>候<rt>ㄏㄡˋ</rt></ruby>"], ans: "後" },
+            { q: "<ruby>最<rt>ㄗㄨㄟˋ</rt></ruby>（　）", options: ["<ruby>後<rt>ㄏㄡˋ</rt></ruby>", "<ruby>候<rt>ㄏㄡˋ</rt></ruby>"], ans: "後" },
+            { q: "<ruby>時<rt>ㄕˊ</rt></ruby>（　）", options: ["<ruby>後<rt>ㄏㄡˋ</rt></ruby>", "<ruby>候<rt>ㄏㄡˋ</rt></ruby>"], ans: "候" },
+            { q: "<ruby>等<rt>ㄉㄥˇ</rt></ruby>（　）", options: ["<ruby>後<rt>ㄏㄡˋ</rt></ruby>", "<ruby>候<rt>ㄏㄡˋ</rt></ruby>"], ans: "候" },
+            { q: "<ruby>氣<rt>ㄑㄧˋ</rt></ruby>（　）", options: ["<ruby>後<rt>ㄏㄡˋ</rt></ruby>", "<ruby>候<rt>ㄏㄡˋ</rt></ruby>"], ans: "候" }
+        ];
+
+        // 遊戲設定
+        const TIME_LIMIT = 8; // 每題幾秒 (老師可以在這裡修改)
+        const MAX_LIVES = 3;
+
+        let currentQuestions = [];
+        let currentIndex = 0;
+        let score = 0;
+        let lives = MAX_LIVES;
+        let isAnswering = false;
+        let timerInterval;
+        let timeLeft = TIME_LIMIT;
+
+        // 音效產生器 (Web Audio API) - 不需外部檔案
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            if (type === 'correct') {
+                // 叮咚 (高音)
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(660, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'wrong') {
+                // 噗噗 (低音)
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(100, audioCtx.currentTime + 0.2);
+                gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            }
+        }
+
+        function startGame() {
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('end-screen').classList.add('hidden');
+            currentQuestions = [...questionBank].sort(() => Math.random() - 0.5);
+            currentIndex = 0;
+            score = 0;
+            lives = MAX_LIVES;
+            updateUI();
+            nextQuestion();
+        }
+
+        function nextQuestion() {
+            if (currentIndex >= currentQuestions.length || lives <= 0) {
+                gameOver();
+                return;
+            }
+
+            const currentQ = currentQuestions[currentIndex];
+            document.getElementById('question-text').innerHTML = currentQ.q;
+            
+            const showOptions = [...currentQ.options].sort(() => Math.random() - 0.5);
+            const btnLeft = document.getElementById('btn-left');
+            const btnRight = document.getElementById('btn-right');
+            
+            btnLeft.innerHTML = showOptions[0];
+            btnRight.innerHTML = showOptions[1];
+            
+            // 重置按鈕樣式
+            btnLeft.className = 'btn';
+            btnRight.className = 'btn';
+            
+            // 啟動計時器
+            startTimer();
+            isAnswering = true;
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            timeLeft = TIME_LIMIT;
+            updateTimerBar();
+            
+            timerInterval = setInterval(() => {
+                timeLeft -= 0.05; // 更新頻率
+                updateTimerBar();
+                
+                if (timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    handleTimeOut();
+                }
+            }, 50);
+        }
+
+        function updateTimerBar() {
+            const bar = document.getElementById('timer-bar');
+            const percent = (timeLeft / TIME_LIMIT) * 100;
+            bar.style.width = percent + "%";
+            
+            // 顏色變化：時間快到變紅色
+            if (percent < 30) {
+                bar.style.backgroundColor = "#e74c3c"; // 紅
+            } else if (percent < 60) {
+                bar.style.backgroundColor = "#f39c12"; // 橘
+            } else {
+                bar.style.backgroundColor = "#2ecc71"; // 綠
+            }
+        }
+
+        function handleTimeOut() {
+            if (!isAnswering) return;
+            isAnswering = false;
+            lives--;
+            playSound('wrong');
+            updateUI();
+            document.getElementById('question-text').innerHTML = "<span style='color:red'>時間到！💥</span>";
+            setTimeout(() => {
+                currentIndex++;
+                nextQuestion();
+            }, 1500);
+        }
+
+        function checkAnswer(btnIndex) {
+            if (!isAnswering) return;
+            clearInterval(timerInterval);
+            isAnswering = false;
+
+            const currentQ = currentQuestions[currentIndex];
+            const clickedBtn = btnIndex === 0 ? document.getElementById('btn-left') : document.getElementById('btn-right');
+            const btnHtml = clickedBtn.innerHTML;
+
+            if (btnHtml.includes(currentQ.ans)) {
+                // 答對
+                score += 10 + Math.floor(timeLeft); // 答對加分 + 剩餘時間獎勵
+                clickedBtn.classList.add('correct-anim');
+                playSound('correct');
+            } else {
+                // 答錯
+                lives--;
+                clickedBtn.classList.add('wrong-anim');
+                playSound('wrong');
+            }
+
+            updateUI();
+
+            // 延遲進入下一題
+            setTimeout(() => {
+                currentIndex++;
+                nextQuestion();
+            }, 800);
+        }
+
+        function updateUI() {
+            document.getElementById('score').innerText = score;
+            let hearts = "";
+            for(let i=0; i<lives; i++) hearts += "❤️";
+            for(let i=lives; i<MAX_LIVES; i++) hearts += "🖤";
+            document.getElementById('lives-display').innerText = hearts;
+        }
+
+        function gameOver() {
+            clearInterval(timerInterval);
+            const endScreen = document.getElementById('end-screen');
+            const endTitle = document.getElementById('end-title');
+            
+            endScreen.classList.remove('hidden');
+            document.getElementById('final-score').innerText = "總分：" + score;
+            
+            if (lives > 0) {
+                endTitle.innerText = "🎉 任務成功！";
+                endTitle.style.color = "#2ecc71";
+                playSound('correct'); // 簡單慶祝聲
+            } else {
+                endTitle.innerText = "💀 任務失敗...";
+                endTitle.style.color = "#e74c3c";
+            }
+        }
+    </script>
+</body>
+</html>
